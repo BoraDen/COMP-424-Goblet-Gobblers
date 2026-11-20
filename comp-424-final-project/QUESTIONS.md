@@ -26,7 +26,6 @@ Alpha-beta search with iterative deepening, plus a hand-written evaluation funct
 
 - Minimax with alpha-beta pruning: It's a two-player, zero-sum game with perfect information, which is exactly what minimax is for. Pruning lets us look deeper in 2s.
 - Iterative deepening: We always have a finished answer ready when time runs out, and the best move from the last depth is searched first, which makes pruning better.
-- Beam Search
 - Heuristic evaluation: We score positions at the iterative deepening depth since the game tree is to large to fully explore in 2s.
 - Move ordering and beam search: To cut down the branching factor.
 - MCTS: We tried it with random playouts. It was much weaker than alpha-beta.
