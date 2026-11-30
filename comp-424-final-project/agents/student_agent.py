@@ -1,4 +1,9 @@
-"""Student agent: edit ONLY this file."""
+"""Student agent: edit ONLY this file.
+
+AB-5-K10F4: minimax alpha-beta with iterative deepening (from depth 3) and the evaluation AB-5.
+Inner nodes search the 10 moves with the best static score plus up to 4 forcing moves. If time
+runs out during a depth, the best root move that depth finished is used.
+"""
 import time
 
 import numpy as np
@@ -9,19 +14,16 @@ from store import register_agent
 from helpers import Move, LINES
 from constants import OBSTACLE, MAX_PLIES
 
-TIME_LIMIT = 1.85        
-BEAM = 10                 
-FORCING_EXTRA = 4        
-WIN = 100_000             
-     
-RESERVE_W = 0.5           
-BURIED_W = 1.5  
+TIME_LIMIT = 1.85
+BEAM = 10
+FORCING_EXTRA = 4
+START_DEPTH = 3
+WIN = 100_000
 
 INF = 10 ** 9
 MAX_DEPTH = 40
 
-MISS_W_ME = np.array([0, 60.0, 6.0, 1.0])
-MISS_W_OPP = np.array([0, 3000.0, 8.0, 1.2])
+STRONG_W = 32             # per strong three (see strong_threes)
 
 
 @register_agent("student_agent")          # do not change this string
@@ -29,50 +31,39 @@ class StudentAgent(Agent):
     def __init__(self):
         super().__init__()
         self.name = "StudentAgent"
-        self.calls = 0                 
+        self.calls = 0
 
     def step(self, board, reserves, player, opponent):
         self.deadline = time.perf_counter() + TIME_LIMIT
-        ply = 2 * self.calls + player - 1      
+        ply = 2 * self.calls + player - 1
         self.calls += 1
         self.board, self.reserves = board.copy(), reserves.copy()
-        self.flat = self.board.reshape(16, 3)                       
+        self.flat = self.board.reshape(16, 3)
 
-        moves, scores, final, _ = expand(self.board, self.reserves, player, ply, self.evaluate)
+        moves, scores, final, _ = expand(self.board, self.reserves, player, ply, evaluate)
         children = sorted(zip(scores.tolist(), moves, final.tolist()), key=lambda c: -c[0])
         best_mv, value = children[0][1], children[0][0]
         if not (children[0][2] and value > 0):      # immediate win
-            for depth in range(2, min(MAX_DEPTH, MAX_PLIES - ply) + 1):
+            last = min(MAX_DEPTH, MAX_PLIES - ply)
+            for depth in range(min(START_DEPTH, last), last + 1):
                 try:
                     best_mv, value, children = self.search_root(children, depth, ply, player)
                 except Timeout:
+                    if self.partial:
+                        best_mv, value = self.partial
                     break
                 if abs(value) >= WIN - MAX_PLIES - 1:  # forced win or loss found
                     break
         return to_move(best_mv)
 
-    def evaluate(self, boards, reserves, owners, sizes, me):
-        """E3: score of each position for `me`.
-        Lines I could still complete minus the opponent's, plus reserve material and buried pieces."""
-        rows, cols = line_index()
-        cells, csize = owners[:, rows, cols], sizes[:, rows, cols]
-        opp = 3 - me
-        mx_me = biggest_available(owners, sizes, reserves, me)
-        mx_opp = biggest_available(owners, sizes, reserves, opp)
-        lines = (line_potential(cells, csize, me, mx_me, mx_opp, MISS_W_ME)
-                 - line_potential(cells, csize, opp, mx_opp, mx_me, MISS_W_OPP))
-        material = RESERVE_W * (reserve_points(reserves, me) - reserve_points(reserves, opp))
-        buried = BURIED_W * (buried_count(boards, owners, opp) - buried_count(boards, owners, me))
-        return lines + material + buried
-
     def search(self, depth, alpha, beta, ply, player):
         """Alpha-beta value for `player` to move at `ply`, looking `depth` plies ahead."""
         if time.perf_counter() > self.deadline:
             raise Timeout
-        moves, scores, final, forcing = expand(self.board, self.reserves, player, ply, self.evaluate)
-        if not moves:                          
+        moves, scores, final, forcing = expand(self.board, self.reserves, player, ply, evaluate)
+        if not moves:
             return -(WIN - ply)
-        order = np.argsort(-scores, kind="stable").tolist()     
+        order = np.argsort(-scores, kind="stable").tolist()
         scores, final, forcing = scores.tolist(), final.tolist(), forcing.tolist()
         if depth == 1:
             return scores[order[0]]
@@ -96,6 +87,7 @@ class StudentAgent(Agent):
     def search_root(self, children, depth, ply, player):
         """Search every root move to `depth`. Returns (best move, value, children re-sorted)."""
         alpha, best_mv, scored = -INF, None, []
+        self.partial = None
         for score, mv, final in children:
             if final:
                 val = score
@@ -106,15 +98,66 @@ class StudentAgent(Agent):
             scored.append((val, mv, final))
             if val > alpha:
                 alpha, best_mv = val, mv
+            # The first move is searched with a full window, so its value is exact, and so is any later
+            # move that beats it: the best finished move is a sound choice if this depth runs out of time.
+            self.partial = (best_mv, alpha)
         # best move ordering
         scored.sort(key=lambda c: (c[1] is not best_mv, -c[0]))
         return best_mv, alpha, scored
 
 
+# EVALUATION AB-5
+# Each weight is a score gap in percentage points (draws count as half a win), measured in our own
+# MCTS self-play games (random playouts, no learning): how much better the player to move did when
+# it was ahead on the feature than when it was behind.
+
+def evaluate(boards, reserves, owners, sizes, me):
+    """AB-5: score of each position for `me`, the player who just moved."""
+    rows, cols = line_index()
+    cells, csize = owners[:, rows, cols], sizes[:, rows, cols]
+    opp = 3 - me
+    my_big = biggest_available(owners, sizes, reserves, me)
+    opp_big = biggest_available(owners, sizes, reserves, opp)
+    n_me, n_opp = live_pieces(cells, csize, me, my_big), live_pieces(cells, csize, opp, opp_big)
+    return (side_score(boards, reserves, owners, n_me, me) - side_score(boards, reserves, owners, n_opp, opp)
+            - 1000 * (n_opp == 3).sum(axis=1)            # the opponent moves next and wins with any three
+            + STRONG_W * strong_threes(owners, sizes, reserves, n_me, me, my_big))
+
+
+def side_score(boards, reserves, owners, n, side):
+    """Lines with 3/2/1 live pieces, corners, centre, minus buried pieces and unplayed large pieces."""
+    corners = owners[:, [0, 0, 3, 3], [0, 3, 0, 3]] == side
+    centre = owners[:, 1:3, 1:3] == side
+    return (13 * (n == 3).sum(axis=1) + 3 * (n == 2).sum(axis=1) - 1 * (n == 1).sum(axis=1)
+            + 3 * corners.sum(axis=1) + 2 * centre.sum(axis=(1, 2))
+            - 10 * buried_count(boards, owners, side) - 8 * reserves[:, side, 2])
+
+
+def live_pieces(cells, csize, side, side_biggest):
+    """Per line: side's top pieces in it if side can still complete it, else 0. A line can be completed
+    if every square not owned by side is free of the obstacle and smaller than side's biggest piece."""
+    mine = cells == side
+    takeable = (cells != OBSTACLE) & (csize < side_biggest[:, None, None])
+    return np.where((mine | takeable).all(axis=2), mine.sum(axis=2), 0)
+
+
+def strong_threes(owners, sizes, reserves, n, side, side_biggest):
+    """Threes of side that one block will not stop, worth one more threat each:
+    - every three, if side has a large piece to use and the other player has no large left in reserve
+      (a small or medium block gets covered; a large from the board has to be lifted);
+    - every pair of side's threes that cross on side's large piece (it cannot be covered, so one move
+      blocks only one of the lines)."""
+    threes_now = (n == 3).astype(float)
+    no_block = (side_biggest == 2) & (reserves[:, 3 - side, 2] == 0)
+    k = threes_now @ line_through_cell()               # side's threes through each square
+    my_large = ((owners == side) & (sizes == 2)).reshape(-1, 16)
+    return no_block * threes_now.sum(axis=1) + (my_large * k * (k - 1) / 2).sum(axis=1)
+
 
 # HELPER FUNCTIONS
 
 _LINE_CACHE = {}
+_THROUGH_CACHE = {}
 
 
 def line_index():
@@ -127,10 +170,21 @@ def line_index():
     return _LINE_CACHE[k]
 
 
+def line_through_cell():
+    """Matrix of shape (n_lines, 16): 1 where the line goes through the square."""
+    k = constants.WIN_LENGTH
+    if k not in _THROUGH_CACHE:
+        rows, cols = line_index()
+        through = np.zeros((rows.shape[0], 16))
+        through[np.arange(rows.shape[0])[:, None], rows * 4 + cols] = 1
+        _THROUGH_CACHE[k] = through
+    return _THROUGH_CACHE[k]
+
+
 def top_pieces(boards):
     """Batched helpers.top_view: (owners, sizes), each (n, 4, 4)."""
     small, medium, large = boards[..., 0], boards[..., 1], boards[..., 2]
-    owners = np.where(large != 0, large, np.where(medium != 0, medium, small))   
+    owners = np.where(large != 0, large, np.where(medium != 0, medium, small))
     sizes = np.where(large != 0, 2, np.where(medium != 0, 1, np.where(small != 0, 0, -1)))
     sizes[owners == OBSTACLE] = -1
     return owners, sizes
@@ -141,25 +195,6 @@ def biggest_available(owners, sizes, reserves, side):
     from_reserve = np.where(reserves[:, side, :] > 0, np.arange(3), -1).max(axis=1)
     from_board = np.where(owners == side, sizes, -1).max(axis=(1, 2))
     return np.maximum(from_reserve, from_board)
-
-
-def line_potential(cells, csize, side, mx_side, mx_other, weights):
-    """Sum over lines of how close `side` is to completing them.
-
-    A line counts only if every square not owned by `side` can be filled or covered by its biggest
-    available piece. Each own piece the enemy can cover reduces the line's value by 30%."""
-    own = cells == side
-    fillable = (csize < mx_side[:, None, None]) & (cells != OBSTACLE)
-    alive = (own | fillable).all(axis=2)
-    missing = cells.shape[2] - own.sum(axis=2)
-    weak = (own & (csize < mx_other[:, None, None])).sum(axis=2)
-    value = weights[np.minimum(missing, len(weights) - 1)] * 0.7 ** weak
-    return np.where(alive, value, 0.0).sum(axis=1)
-
-
-def reserve_points(reserves, side):
-    """Unplaced material of `side`, size-weighted (S=1, M=2, L=3)."""
-    return (reserves[:, side, :] * np.array([1.0, 2.0, 3.0])).sum(axis=1)
 
 
 def buried_count(boards, owners, side):
@@ -245,7 +280,7 @@ def expand(board, reserves, player, ply, evaluate):
     scores = np.asarray(evaluate(boards, child_reserves, owners, sizes, player), dtype=float)
     final = np.ones(n, dtype=bool)
     if ply + 1 >= MAX_PLIES:
-        scores[:] = 0.0                    
+        scores[:] = 0.0
     else:
         final = opp_wins | my_wins
     scores[my_wins] = WIN - ply - 1
@@ -257,6 +292,7 @@ def to_move(mv):
     """A (size, dest, src) tuple as a helpers.Move."""
     size, dest, src = mv
     return Move(None if src < 0 else (src // 4, src % 4), (dest // 4, dest % 4), size)
+
 
 class Timeout(Exception):
     pass

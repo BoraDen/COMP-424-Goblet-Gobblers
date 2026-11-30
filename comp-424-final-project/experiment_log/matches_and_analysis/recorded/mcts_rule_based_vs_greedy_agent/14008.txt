@@ -1,0 +1,6 @@
+Rules: allow_moves=True  win_length=4  max_plies=100
+Pairs: 1 (2 games)   configs: seeds 14008..14008
+experiment_log/agents/mcts_rule_based.py : W   1  D   0  L   1  ->  50.0 %   as P1: 1/1   as P2: 0/1
+greedy_agent                             : W   1  D   0  L   1  ->  50.0 %   as P1: 1/1   as P2: 0/1
+step time  experiment_log/agents/mcts_rule_based.py: max 1.51 s  mean 1.48 s  soft-timeouts 0  illegal 0  exceptions 0  forfeits 0
+step time  greedy_agent                            : max 0.30 s  mean 0.09 s  soft-timeouts 0  illegal 0  exceptions 0  forfeits 0

@@ -1,0 +1,6 @@
+Rules: allow_moves=True  win_length=4  max_plies=100
+Pairs: 1 (2 games)   configs: seeds 80130..80130
+student_agent : W   2  D   0  L   0  -> 100.0 %   as P1: 1/1   as P2: 1/1
+greedy_agent  : W   0  D   0  L   2  ->   0.0 %   as P1: 0/1   as P2: 0/1
+step time  student_agent: max 1.85 s  mean 1.65 s  soft-timeouts 0  illegal 0  exceptions 0  forfeits 0
+step time  greedy_agent : max 0.48 s  mean 0.22 s  soft-timeouts 0  illegal 0  exceptions 0  forfeits 0
