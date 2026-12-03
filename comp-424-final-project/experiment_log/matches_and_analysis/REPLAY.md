@@ -16,7 +16,7 @@ We played our games on Linux in Docker. If you want to do the same, build the im
 
 - `student_agent` is our final agent, AB-5-K10F4.
 - The other agents are in `experiment_log/agents/`: `ab_1.py` to `ab_5.py`, the beam variants (`ab_3_k10f4.py`, `ab_4_k10f4.py`, `ab_5_k10f0.py`, `ab_5_k15f4.py`), and the two MCTS agents (`mcts_random.py`, `mcts_rule_based.py`).
-- The course baselines are `random_agent` and `greedy_agent`.
+- The course baselines are `random_agent`, `greedy_agent`, `agents/alphabeta_agent.py` and `agents/mcts_agent.py`.
 
 ## Playing games
 
@@ -30,7 +30,7 @@ Change `--player_2` to any other agent, and `--autoplay_runs` to the number of g
 
 Some useful options:
 
-- `--strict` plays under the tournament's limits. We used it for the games against `random_agent` and `greedy_agent`.
+- `--strict` plays under the tournament's limits. We used it for the games against the four course baselines.
 - `--json games/ab_1/games.jsonl` saves every game's moves to a file, which the analysis below needs. Create the folder first.
 - To play several matches at once, run several commands in separate terminals. Don't run more games at once than your computer has cores, or the agents slow down and can get strikes.
 
@@ -50,11 +50,11 @@ python experiment_log/matches_and_analysis/search_stats.py pruning games/ab_1
 python experiment_log/matches_and_analysis/search_stats.py setups games/ab_1
 ```
 
-- `timed` searches every move of the final agent in 40 games at the real time limit. It reports the depth reached, how many moves were looked at and searched, and how this changes over the game (Sections 3.2 and 3.3). This takes about an hour. Add a number at the end to use fewer games, for example `timed games/ab_1 10`.
-- `pruning` searches every 10th move in 10 games to a fixed depth with no time limit. It compares plain minimax, full-width alpha-beta and our selective search (Table 4). This takes a few minutes.
-- `setups` splits the results by removed piece, obstacle position and seat (Table 5). You can give it several folders at once.
+- `timed` searches every move of the final agent in 100 games at the real time limit. It reports the depth reached, how many moves were looked at and searched, and how this changes over the game (Sections 3.2 and 3.3). This takes about two and a half hours. Add a number at the end to use fewer games, for example `timed games/ab_1 10`.
+- `pruning` searches 100 positions (every 10th move of the final agent, game by game) to a fixed depth with no time limit. It compares plain minimax, full-width alpha-beta and our selective search (Table 3). This takes about half an hour. Add a number at the end to use fewer positions.
+- `setups` splits the results by removed piece, obstacle position and seat (Table 4). You can give it several folders at once.
 
-The games that produced our match results are saved in `recorded/`, and you can analyse those too by giving a folder name, for example `timed ab_5_k10f4_vs_ab_1`.
+The games that produced our match results are saved in `recorded/`, and you can analyse those too by giving a folder name, for example `timed dataset400_vs_ab_3`. To play the `dataset400_*` games again: `python experiment_log/matches_and_analysis/run_matches.py run dataset400`.
 
 ## Analysing the self-play games
 

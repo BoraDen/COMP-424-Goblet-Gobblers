@@ -27,7 +27,11 @@ FINAL = "student_agent"                    # AB-5-K10F4 = agents/student_agent.p
 MATCHES = [
     ("table2", "ab_5_k10f4_vs_random_agent", FINAL, "random_agent", 80000, 50, 1.85, True),
     ("table2", "ab_5_k10f4_vs_greedy_agent", FINAL, "greedy_agent", 80100, 50, 1.85, True),
-    ("dataset400", "ab_5_k10f4_vs_ab_4_k10f4", FINAL, A + "ab_4_k10f4.py", 78100, 50, 1.85, False),
+    ("table2", "ab_5_k10f4_vs_alphabeta_agent", FINAL, "agents/alphabeta_agent.py", 90000, 50, 1.85, True),
+    ("table2", "ab_5_k10f4_vs_mcts_agent", FINAL, "agents/mcts_agent.py", 90000, 50, 1.85, True),
+    ("dataset400", "dataset400_vs_ab_3", FINAL, A + "ab_3.py", 82000, 100, 1.85, False),
+    ("dataset400", "dataset400_vs_ab_3_k10f4", FINAL, A + "ab_3_k10f4.py", 82000, 50, 1.85, False),
+    ("dataset400", "dataset400_vs_ab_4_k10f4", FINAL, A + "ab_4_k10f4.py", 82000, 50, 1.85, False),
     ("table6", "mcts_random_vs_greedy_agent", A + "mcts_random.py", "greedy_agent", 14000, 10, 1.5, False),
     ("table6", "mcts_rule_based_vs_greedy_agent", A + "mcts_rule_based.py", "greedy_agent", 14000, 10, 1.5, False),
     ("table6", "ab_5_k10f4_vs_ab_1", FINAL, A + "ab_1.py", 81100, 50, 1.85, False),

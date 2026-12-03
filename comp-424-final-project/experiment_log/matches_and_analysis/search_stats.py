@@ -1,13 +1,13 @@
 """Search statistics of the final agent (agents/student_agent.py, AB-5-K10F4) on positions from its games
-(the measurements of Sections 3.2 and 3.3 and Tables 3-5).
+(the measurements of Sections 3.2 and 3.3, Figure 1 and Tables 3-4).
 
 From the repo root (numpy needed):
     python experiment_log/matches_and_analysis/search_stats.py timed GAMES [N]
-        every move of AB-5-K10F4 in the first N games (default 40), searched again at the real 1.85 s limit:
-        completed depth, breadth, nodes, by game phase (about 1 hour for 40 games)
+        every move of AB-5-K10F4 in the first N games (default 100), searched again at the real 1.85 s limit:
+        completed depth, breadth, nodes, by game phase (about 2.5 hours for 100 games)
     python experiment_log/matches_and_analysis/search_stats.py pruning GAMES [N]
-        every 10th move of AB-5-K10F4 in the first N games (default 10), searched to fixed depths 3 and 5 with
-        no time limit: minimax vs full-width alpha-beta vs the selective search
+        N positions (default 100: every 10th move of AB-5-K10F4, game by game), searched to fixed depths 3
+        and 5 with no time limit: minimax vs full-width alpha-beta vs the selective search
     python experiment_log/matches_and_analysis/search_stats.py setups GAMES [GAMES ...]
         W/D/L of AB-5-K10F4 by removed piece size, obstacle type and seat
 GAMES is a folder of .jsonl game records (saved with simulator.py --json), or the name of a folder in recorded/.
@@ -130,7 +130,7 @@ def phase(ply):
     return "opening (0-19)" if ply < 20 else "middle (20-59)" if ply < 60 else "late (60-99)"
 
 
-def timed(games, n_games=40):
+def timed(games, n_games=100):
     rows = []
     for rec, board, reserves, ply, me in positions(games, n_games):
         a = Counted()
@@ -162,16 +162,20 @@ def timed(games, n_games=40):
     return rows
 
 
-def pruning(games, n_games=10):
+def pruning(games, n_positions=100):
     """Depth 3: minimax, full-width alpha-beta and the final agent's selective search. Depth 5: the two
-    alpha-beta versions (minimax without pruning is too slow)."""
+    alpha-beta versions (minimax without pruning is too slow). Uses every 10th move until n_positions."""
     configs = (("minimax, full width", False, False, 3), ("alpha-beta, full width", False, True, 3),
                ("alpha-beta, k = 10, f = 4", True, True, 3),
                ("alpha-beta, full width", False, True, 5), ("alpha-beta, k = 10, f = 4", True, True, 5))
     rows = []
-    for rec, board, reserves, ply, me in positions(games, n_games, every=10):
+    games_used = set()
+    for rec, board, reserves, ply, me in positions(games, -1, every=10):
+        if len(rows) == n_positions:
+            break
         if ply + 5 > SA.MAX_PLIES:
             continue
+        games_used.add((rec["seed"], rec["players"]["1"]["agent"]))
         row = {}
         for name, beam, prune, depth in configs:
             a = Counted()
@@ -185,7 +189,7 @@ def pruning(games, n_games=10):
             best, value, _ = a.search_root(children, depth, ply, me)
             row[f"{name}, depth = {depth}"] = dict(nodes=a.nodes, evals=a.evals, value=value, move=list(best))
         rows.append(row)
-    print(f"{len(rows)} positions. Mean nodes expanded | mean positions evaluated | same move as full width")
+    print(f"{len(rows)} positions from {len(games_used)} games. Mean nodes expanded | mean positions evaluated | same move as full width")
     for k in rows[0]:
         ref = "alpha-beta, full width" + k[k.index(", depth"):]
         same = np.mean([r[k]["move"] == r[ref]["move"] for r in rows])
