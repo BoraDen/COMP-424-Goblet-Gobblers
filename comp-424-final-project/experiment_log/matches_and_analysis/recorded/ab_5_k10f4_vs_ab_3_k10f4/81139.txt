@@ -1,0 +1,6 @@
+Rules: allow_moves=True  win_length=4  max_plies=100
+Pairs: 1 (2 games)   configs: seeds 81139..81139
+experiments/players/ab_g3_fast.py   : W   0  D   2  L   0  ->  50.0 %   as P1: 0/1   as P2: 0/1
+experiments/players/ab_s2_k10_f4.py : W   0  D   2  L   0  ->  50.0 %   as P1: 0/1   as P2: 0/1
+step time  experiments/players/ab_g3_fast.py  : max 1.85 s  mean 1.78 s  soft-timeouts 0  illegal 0  exceptions 0  forfeits 0
+step time  experiments/players/ab_s2_k10_f4.py: max 1.85 s  mean 1.74 s  soft-timeouts 0  illegal 0  exceptions 0  forfeits 0
